@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Kontrola pojazdu – Renault Master</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f4f6f8;
+    color: #222;
+}
+
+.header {
+    padding: 15px;
+    background: #1f2937;
+    color: white;
+    font-size: 20px;
+    text-align: center;
+    font-weight: bold;
+}
+
+.container {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+/* LEFT PANEL */
+.left {
+    flex: 1;
+    min-width: 300px;
+    padding: 20px;
+    background: white;
+}
+
+input {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+}
+
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 10px;
+    background: #2563eb;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+/* RIGHT PANEL */
+.right {
+    flex: 2;
+    min-width: 350px;
+    padding: 20px;
+}
+
+.car-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.car-box {
+    position: relative;
+}
+
+.car-box img {
+    width: 100%;
+    border-radius: 10px;
+    cursor: crosshair;
+}
+
+/* marker */
+.marker {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: red;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+}
+
+/* damage list */
+#damageList {
+    margin-top: 15px;
+    background: white;
+    padding: 10px;
+    border-radius: 10px;
+}
+
+@media(max-width: 768px){
+    .container { flex-direction: column; }
+    .car-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">Kontrola pojazdu – Renault Master</div>
+
+<div class="container">
+
+<!-- LEFT -->
+<div class="left">
+    <h3>Dane kierowcy</h3>
+
+    <input id="name" placeholder="Imię i nazwisko kierowcy">
+    <input id="vehicle" placeholder="Numer pojazdu">
+    <input id="km" placeholder="Przebieg (km)" type="number">
+    <input id="date" type="date">
+
+    <button onclick="savePDF()">Zapisz PDF</button>
+    <button onclick="saveImage()">Zapisz jako obraz</button>
+</div>
+
+<!-- RIGHT -->
+<div class="right">
+
+    <div class="car-grid">
+
+        <!-- LEFT SIDE -->
+        <div class="car-box" onclick="addDamage(event, 'Lewa strona')">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/7/7c/Renault_Master_III_front_20101002.jpg">
+        </div>
+
+        <!-- RIGHT SIDE -->
+        <div class="car-box" onclick="addDamage(event, 'Prawa strona')">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/3/3c/Renault_Master_III_rear_20101002.jpg">
+        </div>
+
+        <!-- FRONT -->
+        <div class="car-box" onclick="addDamage(event, 'Przód')">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/7/7c/Renault_Master_III_front_20101002.jpg">
+        </div>
+
+        <!-- BACK -->
+        <div class="car-box" onclick="addDamage(event, 'Tył')">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/3/3c/Renault_Master_III_rear_20101002.jpg">
+        </div>
+
+    </div>
+
+    <div id="damageList">
+        <h3>Uszkodzenia</h3>
+        <ul id="list"></ul>
+    </div>
+
+</div>
+</div>
+
+<script>
+
+let damages = [];
+
+function addDamage(e, side){
+    const box = e.currentTarget;
+    const rect = box.getBoundingClientRect();
+
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const marker = document.createElement("div");
+    marker.className = "marker";
+    marker.style.left = x + "px";
+    marker.style.top = y + "px";
+    box.appendChild(marker);
+
+    const desc = prompt("Opis uszkodzenia:");
+    if(!desc) return;
+
+    const item = `${side}: ${desc}`;
+    damages.push(item);
+
+    const li = document.createElement("li");
+    li.textContent = item;
+    document.getElementById("list").appendChild(li);
+
+    sessionStorage.setItem("damages", JSON.stringify(damages));
+}
+
+function savePDF(){
+    const { jsPDF } = window.jspdf;
+
+    html2canvas(document.body).then(canvas => {
+        const img = canvas.toDataURL("image/png");
+        const pdf = new jsPDF("p", "mm", "a4");
+        const width = pdf.internal.pageSize.getWidth();
+        const height = (canvas.height * width) / canvas.width;
+
+        pdf.addImage(img, "PNG", 0, 0, width, height);
+        pdf.save("kontrola-pojazdu.pdf");
+    });
+}
+
+function saveImage(){
+    html2canvas(document.body).then(canvas => {
+        const link = document.createElement("a");
+        link.download = "kontrola-pojazdu.png";
+        link.href = canvas.toDataURL();
+        link.click();
+    });
+}
+
+// load saved
+window.onload = () => {
+    const saved = sessionStorage.getItem("damages");
+    if(saved){
+        damages = JSON.parse(saved);
+        damages.forEach(d => {
+            const li = document.createElement("li");
+            li.textContent = d;
+            document.getElementById("list").appendChild(li);
+        });
+    }
+};
+
+</script>
+
+</body>
+</html>
